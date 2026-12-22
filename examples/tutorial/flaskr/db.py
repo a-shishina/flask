@@ -5,6 +5,8 @@ import click
 from flask import current_app
 from flask import g
 
+from .attachments import allowed_file, save_attachment, MAX_SIZE
+
 
 def get_db():
     """Connect to the application's configured database. The connection
@@ -74,7 +76,7 @@ def remove_attachment(post_id):
     db = get_db()
     db.execute('DELETE FROM attachment WHERE post_id = ?', (post_id,))
     db.commit()
-    
+
 sqlite3.register_converter("timestamp", lambda v: datetime.fromisoformat(v.decode()))
 
 

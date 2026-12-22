@@ -8,7 +8,8 @@ from flask import url_for
 from werkzeug.exceptions import abort
 
 from .auth import login_required
-from .db import get_db
+from .db import get_db, add_attachment
+from .attachments import allowed_file, save_attachment, MAX_SIZE
 
 bp = Blueprint("blog", __name__)
 
@@ -61,26 +62,42 @@ def get_post(id, check_author=True):
 @login_required
 def create():
     """Create a new post for the current user."""
-    if request.method == "POST":
-        title = request.form["title"]
-        body = request.form["body"]
-        error = None
+    if request.method == 'POST':
+            title = request.form['title']
+            body = request.form['body']
+            error = None
 
-        if not title:
-            error = "Title is required."
+            if not title:
+                error = 'Title is required.'
 
-        if error is not None:
-            flash(error)
-        else:
-            db = get_db()
-            db.execute(
-                "INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)",
-                (title, body, g.user["id"]),
-            )
-            db.commit()
-            return redirect(url_for("blog.index"))
+            if error is not None:
+                flash(error)
+            else:
+                db = get_db()
+                cur = db.execute(
+                    'INSERT INTO post (title, body, author_id) VALUES (?, ?, ?)',
+                    (title, body, g.user['id'])
+                )
+                post_id = cur.lastrowid
+                db.commit()
 
-    return render_template("blog/create.html")
+                file = request.files.get('attachment')
+                if file and file.filename:
+                    if not allowed_file(file.filename):
+                        error = 'Only .txt files are allowed.'
+                    else:
+                        original_name, stored_name, size = save_attachment(file, post_id)
+                        if size > MAX_SIZE:
+                            error = 'File is too large (max 1 MB).'
+                        else:
+                            add_attachment(post_id, original_name, stored_name, size)
+
+                if error is not None:
+                    flash(error)
+                else:
+                    return redirect(url_for('blog.index'))
+
+    return render_template('blog/create.html')
 
 
 @bp.route("/<int:id>/update", methods=("GET", "POST"))
