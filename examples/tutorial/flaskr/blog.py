@@ -8,8 +8,9 @@ from flask import url_for
 from werkzeug.exceptions import abort
 
 from .auth import login_required
-from .db import get_db, add_attachment
-from .attachments import allowed_file, save_attachment, MAX_SIZE
+
+from .attachments import allowed_file, save_attachment, delete_attachment_file, send_attachment, MAX_SIZE
+from .db import get_db,  get_attachment, add_attachment, remove_attachment
 
 bp = Blueprint("blog", __name__)
 
@@ -38,25 +39,20 @@ def get_post(id, check_author=True):
     :raise 404: if a post with the given id doesn't exist
     :raise 403: if the current user isn't the author
     """
-    post = (
-        get_db()
-        .execute(
-            "SELECT p.id, title, body, created, author_id, username"
-            " FROM post p JOIN user u ON p.author_id = u.id"
-            " WHERE p.id = ?",
-            (id,),
-        )
-        .fetchone()
-    )
+    post = get_db().execute(
+        'SELECT p.id, title, body, created, author_id, username'
+        ' FROM post p JOIN user u ON p.author_id = u.id'
+        ' WHERE p.id = ?',
+        (id,)
+    ).fetchone()
 
     if post is None:
         abort(404, f"Post id {id} doesn't exist.")
 
-    if check_author and post["author_id"] != g.user["id"]:
+    if check_author and post['author_id'] != g.user['id']:
         abort(403)
 
     return post
-
 
 @bp.route("/create", methods=("GET", "POST"))
 @login_required
@@ -100,31 +96,54 @@ def create():
     return render_template('blog/create.html')
 
 
-@bp.route("/<int:id>/update", methods=("GET", "POST"))
+@bp.route('/<int:id>/update', methods=('GET', 'POST'))
 @login_required
 def update(id):
-    """Update a post if the current user is the author."""
     post = get_post(id)
 
-    if request.method == "POST":
-        title = request.form["title"]
-        body = request.form["body"]
+    if post is None:
+        abort(404)
+
+    if post['author_id'] != g.user['id']:
+        abort(403)
+
+    if request.method == 'POST':
+        title = request.form['title']
+        body = request.form['body']
         error = None
 
         if not title:
-            error = "Title is required."
+            error = 'Title is required.'
 
         if error is not None:
             flash(error)
         else:
             db = get_db()
             db.execute(
-                "UPDATE post SET title = ?, body = ? WHERE id = ?", (title, body, id)
+                'UPDATE post SET title = ?, body = ? WHERE id = ?',
+                (title, body, id)
             )
-            db.commit()
-            return redirect(url_for("blog.index"))
 
-    return render_template("blog/update.html", post=post)
+            file = request.files.get('attachment')
+            if file and file.filename:
+                if not allowed_file(file.filename):
+                    error = 'Only .txt files are allowed.'
+                else:
+                    original_name, stored_name, size = save_attachment(file, id)
+                    old = get_attachment(id)
+                    if old is not None:
+                        delete_attachment_file(old['stored_name'])
+                        remove_attachment(id)
+                    add_attachment(id, original_name, stored_name, size)
+
+            db.commit()
+
+            if error is not None:
+                flash(error)
+            else:
+                return redirect(url_for('blog.index'))
+
+    return render_template('blog/update.html', post=post)
 
 
 @bp.route("/<int:id>/delete", methods=("POST",))

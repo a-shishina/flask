@@ -71,6 +71,8 @@ def add_attachment(post_id, original_name, stored_name, size):
         (post_id, original_name, stored_name, size)
     )
 
+    
+    db.commit()
 
 def remove_attachment(post_id):
     db = get_db()

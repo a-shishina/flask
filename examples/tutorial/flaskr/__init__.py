@@ -44,7 +44,7 @@ def create_app(test_config=None):
         SECRET_KEY='dev',
         DATABASE=os.path.join(app.instance_path, 'flaskr.sqlite'),
         UPLOAD_FOLDER=os.path.join(app.instance_path, 'uploads'),
-        MAX_CONTENT_LENGTH=1 * 1024,
+        MAX_CONTENT_LENGTH=1 * 1024 * 1024,
     )
     ...
     os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
