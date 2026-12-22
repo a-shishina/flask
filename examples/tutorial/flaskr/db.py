@@ -5,7 +5,6 @@ import click
 from flask import current_app
 from flask import g
 
-from .attachments import allowed_file, save_attachment, MAX_SIZE
 
 
 def get_db():

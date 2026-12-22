@@ -5,6 +5,8 @@ from flask import redirect
 from flask import render_template
 from flask import request
 from flask import url_for
+from .attachments import allowed_file, save_attachment, delete_attachment_file, send_attachment, MAX_SIZE
+from .db import get_db, get_attachment, add_attachment, remove_attachment
 from werkzeug.exceptions import abort
 
 from .auth import login_required
@@ -20,16 +22,18 @@ from .db import (
 bp = Blueprint("blog", __name__)
 
 
-@bp.route("/")
+@bp.route('/')
 def index():
-    """Show all the posts, most recent first."""
     db = get_db()
     posts = db.execute(
-        "SELECT p.id, title, body, created, author_id, username"
-        " FROM post p JOIN user u ON p.author_id = u.id"
-        " ORDER BY created DESC"
+        'SELECT p.id, title, body, created, author_id, username'
+        ' FROM post p JOIN user u ON p.author_id = u.id'
+        ' ORDER BY created DESC'
     ).fetchall()
-    return render_template("blog/index.html", posts=posts)
+    attachments = {}
+    for p in posts:
+        attachments[p['id']] = get_attachment(p['id'])
+    return render_template('blog/index.html', posts=posts, attachments=attachments)
 
 
 def get_post(id, check_author=True):
@@ -85,11 +89,11 @@ def create():
                 file = request.files.get('attachment')
                 if file and file.filename:
                     if not allowed_file(file.filename):
-                        error = 'Only .txt files are allowed.'
+                        error = 'Разрешены только .txt файлы'
                     else:
                         original_name, stored_name, size = save_attachment(file, post_id)
                         if size > MAX_SIZE:
-                            error = 'File is too large (max 1 MB).'
+                            error = 'Файл слишком большой. Лимит - 1 MB'
                         else:
                             add_attachment(post_id, original_name, stored_name, size)
 
@@ -118,7 +122,7 @@ def update(id):
         error = None
 
         if not title:
-            error = 'Title is required.'
+            error = 'Название не введено'
 
         if error is not None:
             flash(error)
@@ -132,14 +136,18 @@ def update(id):
             file = request.files.get('attachment')
             if file and file.filename:
                 if not allowed_file(file.filename):
-                    error = 'Only .txt files are allowed.'
+                    error = 'Разрешены только .txt файлы'
                 else:
                     original_name, stored_name, size = save_attachment(file, id)
                     old = get_attachment(id)
                     if old is not None:
                         delete_attachment_file(old['stored_name'])
                         remove_attachment(id)
-                    add_attachment(id, original_name, stored_name, size)
+
+                    if size > MAX_SIZE:
+                        error = 'Файл слишком большой. Лимит - 1 MB'
+                    else:
+                        add_attachment(id, original_name, stored_name, size)
 
             db.commit()
 
@@ -188,7 +196,17 @@ def delete_attachment(id):
         delete_attachment_file(old['stored_name'])
         remove_attachment(id)
 
-    return redirect(url_for('blog.update', id=id))
+    return redirect(url_for('blog.index'))
+
+@bp.route('/<int:id>')
+def show(id):
+    post = get_post(id)
+    if post is None:
+        abort(404)
+    attachment = get_attachment(id)
+    return render_template('blog/post.html', post=post, attachment=attachment)
+
+
     
     
 
