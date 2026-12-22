@@ -39,10 +39,22 @@ def create_app(test_config=None):
     app.register_blueprint(auth.bp)
     app.register_blueprint(blog.bp)
 
+
+    app.config.from_mapping(
+        SECRET_KEY='dev',
+        DATABASE=os.path.join(app.instance_path, 'flaskr.sqlite'),
+        UPLOAD_FOLDER=os.path.join(app.instance_path, 'uploads'),
+        MAX_CONTENT_LENGTH=1 * 1024,
+    )
+    ...
+    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+
     # make url_for('index') == url_for('blog.index')
     # in another app, you might define a separate main index here with
     # app.route, while giving the blog blueprint a url_prefix, but for
     # the tutorial the blog will be the main index
+
+    
     app.add_url_rule("/", endpoint="index")
 
     return app

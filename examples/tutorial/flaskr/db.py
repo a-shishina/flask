@@ -44,13 +44,38 @@ def init_db_command():
     init_db()
     click.echo("Initialized the database.")
 
-
-sqlite3.register_converter("timestamp", lambda v: datetime.fromisoformat(v.decode()))
-
-
 def init_app(app):
     """Register database functions with the Flask app. This is called by
     the application factory.
     """
     app.teardown_appcontext(close_db)
     app.cli.add_command(init_db_command)
+
+
+def get_attachment(post_id):
+    db = get_db()
+    cur = db.execute(
+        'SELECT * FROM attachment WHERE post_id = ?', (post_id,)
+    )
+    row = cur.fetchone()
+    return row
+
+
+def add_attachment(post_id, original_name, stored_name, size):
+    db = get_db()
+    db.execute(
+        'INSERT INTO attachment (post_id, original_name, stored_name, size) '
+        'VALUES (?, ?, ?, ?)',
+        (post_id, original_name, stored_name, size)
+    )
+
+
+def remove_attachment(post_id):
+    db = get_db()
+    db.execute('DELETE FROM attachment WHERE post_id = ?', (post_id,))
+    db.commit()
+    
+sqlite3.register_converter("timestamp", lambda v: datetime.fromisoformat(v.decode()))
+
+
+
