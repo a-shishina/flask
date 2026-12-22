@@ -5,15 +5,20 @@
 {% endblock %}
 
 {% block content %}
-  <form method="post">
+  <form method="post" enctype="multipart/form-data">
     <label for="title">Title</label>
     <input name="title" id="title" value="{{ request.form['title'] or post['title'] }}" required>
     <label for="body">Body</label>
     <textarea name="body" id="body">{{ request.form['body'] or post['body'] }}</textarea>
+    <label for="attachment">Replace attachment (.txt, до 1 МБ)</label>
+    <input type="file" name="attachment" id="attachment" accept=".txt">
     <input type="submit" value="Save">
   </form>
-  <hr>
-  <form action="{{ url_for('blog.delete', id=post['id']) }}" method="post">
-    <input class="danger" type="submit" value="Delete" onclick="return confirm('Are you sure?');">
-  </form>
+
+  {% if attachment %}
+    <p>Current attachment: {{ attachment['original_name'] }}</p>
+    <form method="post" action="{{ url_for('blog.delete_attachment', id=post['id']) }}">
+      <input type="submit" value="Delete attachment" onclick="return confirm('Delete attachment?');">
+    </form>
+  {% endif %}
 {% endblock %}

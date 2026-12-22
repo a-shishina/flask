@@ -9,8 +9,13 @@ from werkzeug.exceptions import abort
 
 from .auth import login_required
 
-from .attachments import allowed_file, save_attachment, delete_attachment_file, send_attachment, MAX_SIZE
-from .db import get_db,  get_attachment, add_attachment, remove_attachment
+from .attachments import (
+    allowed_file, save_attachment, delete_attachment_file,
+    send_attachment, MAX_SIZE
+)
+from .db import (
+    get_db, get_attachment, add_attachment, remove_attachment
+)
 
 bp = Blueprint("blog", __name__)
 
@@ -159,3 +164,31 @@ def delete(id):
     db.execute("DELETE FROM post WHERE id = ?", (id,))
     db.commit()
     return redirect(url_for("blog.index"))
+
+@bp.route('/attachment/<int:attachment_id>/download')
+def download_attachment(attachment_id):
+    db = get_db()
+    row = db.execute(
+        'SELECT original_name, stored_name FROM attachment WHERE id = ?',
+        (attachment_id,)
+    ).fetchone()
+    if row is None:
+        abort(404)
+    return send_attachment(row['stored_name'], row['original_name'])
+
+@bp.route('/<int:id>/attachment/delete', methods=('POST',))
+@login_required
+def delete_attachment(id):
+    post = get_post(id)
+    if post is None:
+        abort(404)
+
+    old = get_attachment(id)
+    if old is not None:
+        delete_attachment_file(old['stored_name'])
+        remove_attachment(id)
+
+    return redirect(url_for('blog.update', id=id))
+    
+    
+
